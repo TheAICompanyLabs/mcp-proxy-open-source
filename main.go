@@ -132,6 +132,8 @@ func main() {
 	runBenchmarkCmd := flag.Bool("benchmark", false, "Run the local Agent Execution Security Benchmark")
 	baselineFlag := flag.Bool("baseline", false, "Run benchmark in unprotected baseline mode")
 	exportMI24 := flag.String("export-mi24", "", "Export canonical FINOS MI-24 (A-DoA v1.2.0) signed JSONL decision records to this path")
+	policyPubKey := flag.String("policy-pubkey", "", "Path to JSON public key (Ed25519, ML-DSA-87, or hybrid) to verify signed policy.yaml at startup")
+	policySigFile := flag.String("policy-sig", "", "Path to policy signature envelope (defaults to <policy.yaml>.sig.json)")
 	flag.Parse()
 
 	if *runBenchmarkCmd {
@@ -191,6 +193,7 @@ func main() {
 	appLogger = log.New(logFile, "[MCP-PROXY] ", log.LstdFlags)
 
 	policyPath := filepath.Join(proxyDir, "policy.yaml")
+	verifySignedPolicyAtStartup(policyPath, strings.TrimSpace(*policySigFile), strings.TrimSpace(*policyPubKey), appLogger)
 	loadPolicy(policyPath, appLogger)
 
 	mi24Path := strings.TrimSpace(*exportMI24)
