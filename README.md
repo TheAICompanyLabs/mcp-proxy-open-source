@@ -4,14 +4,14 @@
 Traditional security gateways stop at identity and tool allowlists. RCF is a lightweight Go daemon that intercepts Model Context Protocol (MCP) invocations over `stdio` to prevent authorized agents from executing destructive side effects. 
 
 
-[![Go Version](https://img.shields.io/badge/Go-1.21+-00ADD8?style=flat-square&logo=go)](https://go.dev/)
+[![Go Version](https://img.shields.io/badge/Go-1.27+-00ADD8?style=flat-square&logo=go)](https://go.dev/)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey?style=flat-square)](#)
 
 
 [⚡ Quickstart (1-Min Setup)](./Quickstart.md) | 
 [🎯 Reproducible Attack Corpus](./Attack.md) | 
-[🏢 Enterprise Architecture](https://theaicompanylabs.info)
+[🏢 Enterprise Architecture](https://getrcf.dev)
 <p align="center">
   <img src="./assets/hero-banner.png" alt="Terminal Circuit Breaker Architecture" width="850">
 </p>
@@ -121,7 +121,7 @@ Managing local `.yaml` files across hundreds of developers does not scale. Our u
 * Enforce cryptographic, tamper-evident log chains.
 
 
-| Evaluation Metric / Standardized Benchmark | Unprotected MCP (stdio + IAM Allowlists) | Cloud Perimeter Gateways (Prisma AIRS) | Container MCP Gateways (Stacklok ToolHive) | RCF v2.0 (mcp-proxy-fips) |
+| Evaluation Metric / Standardized Benchmark | Unprotected MCP (stdio + IAM Allowlists) | Cloud Perimeter Gateways (Prisma AIRS) | Container MCP Gateways (Stacklok ToolHive) | RCF v1.2.1 (Open Core + PQC) |
 | :--- | :--- | :--- | :--- | :--- |
 | **Local stdio Pipe Visibility** | Blind | 0% Visibility (Network only) | Requires Docker/K8s wrapper | **100% Inline stdio Interception** (Single Go Binary) |
 | **BFCL 10-Agent Chaos Swarm (100+ Mutations)** | 0/100 Blocked (Compromised) | 0/100 Blocked | Passes post-auth mutations | **100% Blocked** in <1ms |
@@ -130,6 +130,24 @@ Managing local `.yaml` files across hundreds of developers does not scale. Our u
 | **Deployment Friction** | N/A | 6-9 Month VRM | K8s Cluster Required | **60-Sec `curl` Install + 14-Day Offline Lease** |
 
 ---
+
+
+---
+
+## v1.2.1 Capabilities, Verified Benchmarks & Repository Map
+
+Current verified release: **[`v1.2.1`](https://github.com/TheAICompanyLabs/mcp-proxy-open-source/releases/tag/v1.2.1)** (`CGO_ENABLED=0`, static cross-platform binaries, `SHA256SUMS.txt`, Sigstore Cosign, SLSA provenance, SPDX SBOM, and CycloneDX `cbom.json`).
+
+| Package / Path | Purpose | Verified `v1.2.x` Metric / Evidence |
+| :--- | :--- | :--- |
+| `internal/mi24` | Canonical FINOS MI-24 (`A-DoA v1.2.0`, `ST-01..ST-05`) export (`--export-mi24` / `mi24_export`), RFC 8785 JCS canonicalization & SHA-256 `previousReceiptHash` chaining | **81/81** ScopeBlind verifier vectors passing (`31/31` v1.1.0 + `50/50` v1.2.0, deterministic seed & `expected/chain.jsonl` parity; commit `61a1ad2`) |
+| `internal/pqc` & `cbom.json` | Crypto-agile envelopes (`ed25519`, `ml-dsa-87`, hybrid `ed25519+ml-dsa-87`), Go 1.27 native `crypto/mldsa` signing, startup-cached policy verification & CycloneDX 1.6 CBOM | Apple M3 (`CGO_ENABLED=0`): `388.7µs` sign, `144.8µs` verify, `0.53ns` cached policy hot-path (`0 B/op`; commit `e62a28d`) |
+| `internal/sandbox` & `benchmarks/wasm_isolation/` | Pure-Go `wazero` Wasm zero-capability guardrail sandbox & adversarial escape suite | **5/5** escape probes blocked (FS, env vars, sockets, 256 KiB memory cap, 15ms loop kill); `P50 = 3.21µs`, `P99 = 6.63µs` (`245,261 evals/sec`; commit `28a20e9`) |
+| `cookbook/harnesses/` | Turnkey shadow-mode YAML starter packs for AWS `Strands Harness` (Windows/macOS/Linux), self-hosted `Amazon Ergo`, and `Claude Code / Codex / Cursor / Cline` | Validated via `starter_packs_test.go` (commit `57e7721`) |
+| `internal/bundle` & `bundle_cmd.go` | One-command SOC 2 TQA 9561 offline evidence pack (`rcf-proxy audit bundle --out evidence.zip`) with zero-dependency `verify_bundle.py` | `8/8` artifact verification & tamper detection passing (commit `f6e3bfb`) |
+| `scripts/install.sh` & `scripts/install.ps1` | Cold macOS/Linux/Windows installers with mandatory `SHA256SUMS.txt` verification & `RCF_VERSION` pinning | Verified on `v1.2.1` (commit `5295270`) |
+
+**Cryptographic Compliance Notice:** `ML-DSA-87` signing uses Go 1.27 `crypto/mldsa` and is **NIST FIPS 204 standard-compliant post-quantum signing (crypto-agile for CNSA 2.0 / EO 14412 readiness)**. Go's `crypto/mldsa` package is not part of Go's FIPS 140-3 Module v1.0.0; this repository makes **no FIPS 140-3 certification claim**. See [`SECURITY.md`](./SECURITY.md) and [`LIMITATIONS.md`](./LIMITATIONS.md).
 
 ## 📄 License
 
