@@ -124,6 +124,10 @@ func main() {
 		handleLogin()
 		return
 	}
+	if len(os.Args) > 1 && os.Args[1] == "audit" {
+		handleAuditCommand(os.Args[2:])
+		return
+	}
 
 	checkUpdateAsync()
 
