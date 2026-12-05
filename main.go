@@ -23,7 +23,7 @@ var (
 	appLogger           *log.Logger
 )
 
-const currentVersion = "v1.0.1"
+const currentVersion = "v1.2.0"
 
 func checkUpdateAsync() {
 	go func() {

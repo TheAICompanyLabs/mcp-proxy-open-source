@@ -1,4 +1,4 @@
-name: Verifiable Release (SHA-256 + SBOM + Cosign + SLSA)
+name: Verifiable Release (SHA-256 + SBOM + CBOM + Cosign + SLSA)
 
 on:
   push:
@@ -20,7 +20,7 @@ jobs:
         with:
           go-version-file: go.mod
 
-      - name: Cross-compile reproducible Go binaries
+      - name: Cross-compile reproducible Go binaries & installer archives
         run: |
           mkdir -p release-dist
           for target in "darwin/arm64" "darwin/amd64" "linux/amd64" "linux/arm64" "windows/amd64"; do
@@ -30,8 +30,17 @@ jobs:
             if [ "$OS" = "windows" ]; then EXT=".exe"; fi
             CGO_ENABLED=0 GOOS=$OS GOARCH=$ARCH go build -trimpath -ldflags="-s -w -buildid=" \
               -o "release-dist/rcf-proxy_${OS}_${ARCH}${EXT}" .
+            cp "release-dist/rcf-proxy_${OS}_${ARCH}${EXT}" "release-dist/mcp-proxy-${OS}-${ARCH}${EXT}"
+            if [ "$OS" = "windows" ]; then
+              zip -j -q "release-dist/mcp-proxy-${OS}-${ARCH}.exe.zip" "release-dist/mcp-proxy-${OS}-${ARCH}.exe"
+            else
+              tar -czf "release-dist/mcp-proxy-${OS}-${ARCH}.tar.gz" -C release-dist "mcp-proxy-${OS}-${ARCH}"
+            fi
+            rm -f "release-dist/mcp-proxy-${OS}-${ARCH}${EXT}"
           done
-          cd release-dist && sha256sum rcf-proxy_* > checksums.txt
+          cp cbom.json release-dist/cbom.json
+          cd release-dist && sha256sum rcf-proxy_* mcp-proxy-* cbom.json > checksums.txt
+          cp checksums.txt SHA256SUMS.txt
 
       - name: Generate SPDX-2.3 SBOM with Syft
         uses: anchore/sbom-action@v0
