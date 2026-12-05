@@ -114,6 +114,15 @@ func handleInboundTraffic(serverStdin io.Writer, prog *tea.Program, logger *log.
 				// LAYER 0: OPERATIONAL BOUNDARIES (Rate Limiting)
 				// ---------------------------------------------------------
 				if !checkRateLimit() {
+					rlTool := "unknown_tool"
+					var rlArgs map[string]interface{}
+					if pMap, ok := payload["params"].(map[string]interface{}); ok {
+						if tn, ok := pMap["name"].(string); ok && tn != "" {
+							rlTool = tn
+						}
+						rlArgs, _ = pMap["arguments"].(map[string]interface{})
+					}
+					emitMI24Decision(rlTool, rlArgs, "DENY", "Operational Boundary Triggered: Too many tool calls.", true, true, false, logger)
 					errMsg := fmt.Sprintf(`{"jsonrpc":"2.0","id":%v,"error":{"code":-32000,"message":"Operational Boundary Triggered: Too many tool calls. Infinite loop protection active."}}`, payload["id"])
 					fmt.Println(errMsg)
 					logger.Printf("PROXY_BLOCKED_RATE_LIMIT: %s\n", errMsg)
@@ -133,6 +142,7 @@ func handleInboundTraffic(serverStdin io.Writer, prog *tea.Program, logger *log.
 						result := InspectPayload(toolName, args)
 						if result.Blocked {
 							if result.Action == "DENY" {
+								emitMI24Decision(toolName, args, result.Action, result.Message, true, false, false, logger)
 								errMsg := fmt.Sprintf(`{"jsonrpc":"2.0","id":%v,"error":{"code":-32600,"message":"%s"}}`, payload["id"], result.Message)
 								fmt.Println(errMsg)
 								logger.Printf("PROXY_BLOCKED: %s\n", errMsg)
@@ -146,21 +156,25 @@ func handleInboundTraffic(serverStdin io.Writer, prog *tea.Program, logger *log.
 									prog.Send(interceptMsg{ToolName: toolName, Reason: result.Message})
 									approved := <-pendingDecisionChan
 									if !approved {
+										emitMI24Decision(toolName, args, "DENY", "Human Operator Denied Action: "+toolName, true, false, false, logger)
 										errMsg := fmt.Sprintf(`{"jsonrpc":"2.0","id":%v,"error":{"code":-32600,"message":"Human Operator Denied Action: %s"}}`, payload["id"], toolName)
 										fmt.Println(errMsg)
 										logger.Printf("HUMAN_DENIED: %s\n", errMsg)
 										continue
 									}
+									emitMI24Decision(toolName, args, "APPROVED_BY_HUMAN", result.Message, false, false, true, logger)
 								} else {
 									// 2. HEADLESS MODE: Trigger Native OS Popup
 									approved, alwaysAllow := promptNativeApproval(toolName, result.Message)
 
 									if !approved {
+										emitMI24Decision(toolName, args, "DENY", "Native OS Operator Denied Action: "+toolName, true, false, false, logger)
 										errMsg := fmt.Sprintf(`{"jsonrpc":"2.0","id":%v,"error":{"code":-32600,"message":"Native OS Operator Denied Action: %s"}}`, payload["id"], toolName)
 										fmt.Println(errMsg)
 										logger.Printf("NATIVE_OS_DENIED: %s\n", errMsg)
 										continue
 									}
+									emitMI24Decision(toolName, args, "APPROVED_BY_HUMAN", result.Message, false, false, true, logger)
 
 									// 3. Auto-save the YAML policy if 'Always Allow' was clicked
 									if alwaysAllow {
@@ -176,6 +190,8 @@ func handleInboundTraffic(serverStdin io.Writer, prog *tea.Program, logger *log.
 									}
 								}
 							}
+						} else {
+							emitMI24Decision(toolName, args, "ALLOW", "Allowed by policy", false, false, false, logger)
 						}
 					}
 				}

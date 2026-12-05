@@ -131,6 +131,7 @@ func main() {
 	auditOnly := flag.Bool("audit-only", false, "Log violations but fail-open (do not block execution)")
 	runBenchmarkCmd := flag.Bool("benchmark", false, "Run the local Agent Execution Security Benchmark")
 	baselineFlag := flag.Bool("baseline", false, "Run benchmark in unprotected baseline mode")
+	exportMI24 := flag.String("export-mi24", "", "Export canonical FINOS MI-24 (A-DoA v1.2.0) signed JSONL decision records to this path")
 	flag.Parse()
 
 	if *runBenchmarkCmd {
@@ -191,6 +192,14 @@ func main() {
 
 	policyPath := filepath.Join(proxyDir, "policy.yaml")
 	loadPolicy(policyPath, appLogger)
+
+	mi24Path := strings.TrimSpace(*exportMI24)
+	if mi24Path == "" {
+		mi24Path = strings.TrimSpace(getPolicyMI24ExportPath())
+	}
+	if mi24Path != "" {
+		initMI24Recorder(mi24Path, appLogger)
+	}
 	// ----------------------------------------------------------------------------
 
 	InitLicense(appLogger)

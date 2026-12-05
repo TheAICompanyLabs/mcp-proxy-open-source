@@ -10,8 +10,9 @@ import (
 )
 
 type PolicyConfig struct {
-	Version  string   `yaml:"version"`
-	Policies []Policy `yaml:"policies"`
+	Version    string   `yaml:"version"`
+	MI24Export string   `yaml:"mi24_export,omitempty"`
+	Policies   []Policy `yaml:"policies"`
 }
 
 type Policy struct {
@@ -29,9 +30,16 @@ type Condition struct {
 }
 
 var (
-	activePolicies map[string]Policy
-	policyMu       sync.RWMutex
+	activePolicies       map[string]Policy
+	activeMI24ExportPath string
+	policyMu             sync.RWMutex
 )
+
+func getPolicyMI24ExportPath() string {
+	policyMu.RLock()
+	defer policyMu.RUnlock()
+	return activeMI24ExportPath
+}
 
 func initPolicies() {
 	policyMu.Lock()
@@ -67,6 +75,7 @@ func loadPolicy(filename string, logger *log.Logger) {
 	policyMu.Lock()
 	defer policyMu.Unlock()
 	activePolicies = make(map[string]Policy)
+	activeMI24ExportPath = config.MI24Export
 
 	for _, p := range config.Policies {
 		for i, cond := range p.Conditions {
@@ -88,6 +97,7 @@ func savePolicyFile(filename string, logger *log.Logger) {
 	policyMu.RLock()
 	var config PolicyConfig
 	config.Version = "1.2"
+	config.MI24Export = activeMI24ExportPath
 	config.Policies = make([]Policy, 0, len(activePolicies))
 
 	for _, p := range activePolicies {
