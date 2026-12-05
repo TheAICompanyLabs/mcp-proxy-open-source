@@ -23,7 +23,7 @@ var (
 	appLogger           *log.Logger
 )
 
-const currentVersion = "v1.2.0"
+const currentVersion = "v1.2.1"
 
 func checkUpdateAsync() {
 	go func() {
@@ -129,8 +129,7 @@ func main() {
 		return
 	}
 
-	checkUpdateAsync()
-
+	versionFlag := flag.Bool("version", false, "Print RCF version and cryptographic compliance info")
 	headlessMode := flag.Bool("headless", false, "Run without TUI, emitting JSON logs to stderr")
 	auditOnly := flag.Bool("audit-only", false, "Log violations but fail-open (do not block execution)")
 	runBenchmarkCmd := flag.Bool("benchmark", false, "Run the local Agent Execution Security Benchmark")
@@ -140,10 +139,18 @@ func main() {
 	policySigFile := flag.String("policy-sig", "", "Path to policy signature envelope (defaults to <policy.yaml>.sig.json)")
 	flag.Parse()
 
+	if *versionFlag {
+		fmt.Printf("rcf-proxy %s (%s %s/%s)\n", currentVersion, runtime.Version(), runtime.GOOS, runtime.GOARCH)
+		fmt.Println("PQC: NIST FIPS 204 (ML-DSA-87) standard-compliant post-quantum signing, crypto-agile for CNSA 2.0 / EO 14412 readiness (no FIPS 140-3 certification claimed).")
+		return
+	}
+
 	if *runBenchmarkCmd {
 		runBenchmark(*baselineFlag)
 		return
 	}
+
+	checkUpdateAsync()
 
 	args := flag.Args()
 	if len(args) == 0 {
@@ -238,6 +245,6 @@ func main() {
 			appLogger.Printf("TUI runtime error: %v", err)
 		}
 	} else {
-		cmd.Wait()
+		_ = WaitProxyPipeline(cmd)
 	}
 }

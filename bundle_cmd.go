@@ -44,7 +44,7 @@ func handleAuditCommand(args []string) {
 
 	res, err := bundle.CreateBundle(bundle.Options{
 		OutPath:       strings.TrimSpace(*outPath),
-		Version:       "v1.2.0",
+		Version:       currentVersion,
 		WORMLogPath:   strings.TrimSpace(*wormLog),
 		MI24Path:      strings.TrimSpace(*mi24Log),
 		PolicyPath:    strings.TrimSpace(*policyPath),

@@ -25,6 +25,8 @@ type interceptMsg struct {
 
 // --- RATE LIMITER CONFIGURATION ---
 var (
+	proxyOutboundDoneMu sync.Mutex
+	proxyOutboundDone   chan struct{}
 	rlMu        sync.Mutex
 	callHistory []time.Time
 	maxCalls    = 2                // Maximum allowed calls...
@@ -77,16 +79,40 @@ func StartProxyPipeline(cmdArgs []string, prog *tea.Program, logger *log.Logger,
 		return nil, fmt.Errorf("command start error: %w", err)
 	}
 
-	// UPDATE the call to pass `isHeadless` down
+	doneCh := make(chan struct{})
+	proxyOutboundDoneMu.Lock()
+	proxyOutboundDone = doneCh
+	proxyOutboundDoneMu.Unlock()
+
 	go handleInboundTraffic(serverStdin, prog, logger, isHeadless)
 
-	go handleOutboundTraffic(serverStdout, prog, logger)
+	go func() {
+		defer close(doneCh)
+		handleOutboundTraffic(serverStdout, prog, logger)
+	}()
 
 	return cmd, nil
 }
 
-func handleInboundTraffic(serverStdin io.Writer, prog *tea.Program, logger *log.Logger, isHeadless bool) {
-	scanner := bufio.NewScanner(os.Stdin)
+func WaitProxyPipeline(cmd *exec.Cmd) error {
+	proxyOutboundDoneMu.Lock()
+	doneCh := proxyOutboundDone
+	proxyOutboundDoneMu.Unlock()
+	if doneCh != nil {
+		<-doneCh
+	}
+	return cmd.Wait()
+}
+
+func handleInboundTraffic(serverStdin io.WriteCloser, prog *tea.Program, logger *log.Logger, isHeadless bool) {
+	handleInboundReader(os.Stdin, serverStdin, prog, logger, isHeadless)
+}
+
+func handleInboundReader(in io.Reader, serverStdin io.WriteCloser, prog *tea.Program, logger *log.Logger, isHeadless bool) {
+	if serverStdin != nil {
+		defer serverStdin.Close()
+	}
+	scanner := bufio.NewScanner(in)
 	for scanner.Scan() {
 		rawLine := scanner.Text()
 		logger.Printf("HOST_REQUEST: %s\n", rawLine)
