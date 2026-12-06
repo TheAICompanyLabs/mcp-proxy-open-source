@@ -1,0 +1,71 @@
+schema_version: "0.1.0-pre-draft"
+alignment:
+  framework: "FINOS AI Governance Framework (AIGF)"
+  gemara_layer: "Layer 2 (Threats, Controls & Testable Assessment Requirements)"
+  references:
+    - "https://github.com/finos/ai-governance-framework/issues/435"
+    - "https://github.com/finos/ai-governance-framework/issues/387"
+    - "https://github.com/finos/ai-governance-framework/pull/412"
+  implementation:
+    repository: "TheAICompanyLabs/mcp-proxy-open-source"
+    release: "v1.2.1"
+    disclaimer: "Self-assessed runtime-neutral mapping; no FINOS endorsement or FIPS 140-3 certification claimed."
+
+controls:
+  - id: "AIC-CN-18"
+    aigf_mitigation: "mi-18"
+    title: "Agent Authority Least Privilege Framework"
+    scope: "Pre-execution Layer-7 JSON-RPC tools/call boundary (stdio & Streamable HTTP)"
+    assessment_requirements:
+      - id: "AIC-CN-18.AR-01"
+        statement: "Each agent operates under an explicit tool/argument allowlist; unlisted tools and traversal/injection arguments are denied fail-closed."
+        evidence:
+          - "policy.go"
+          - "cookbook/harnesses/aws-strands-harness.yaml"
+          - "cookbook/harnesses/amazon-ergo-selfhosted.yaml"
+          - "cookbook/harnesses/local-coding-agents.yaml"
+        pass_condition: "Unlisted tool calls return JSON-RPC -32600 DENY and are never forwarded to serverStdin."
+      - id: "AIC-CN-18.AR-02"
+        statement: "Policy/guardrail evaluation runs in a zero-capability Wasm linear-memory sandbox with bounded memory and fail-closed timeout."
+        evidence:
+          - "internal/sandbox/sandbox.go"
+          - "benchmarks/wasm_isolation/RESULTS.md"
+        pass_condition: "5/5 adversarial escape probes blocked (0 host FS, 0 env vars, 0 sockets, 256 KiB cap, 15ms loop termination); P50=3.21us, P99=6.63us."
+
+  - id: "AIC-CN-21"
+    aigf_mitigation: "mi-21"
+    title: "Tamper-Evident Cryptographic Audit & Receipt Integrity"
+    scope: "Local WORM audit ledger, signed policy manifests, and offline SOC 2 TQA 9561 evidence bundles"
+    assessment_requirements:
+      - id: "AIC-CN-21.AR-01"
+        statement: "Every intercepted tool decision is chained via SHA-256 previousReceiptHash and signed with RFC 8785 JCS canonicalization."
+        evidence:
+          - "internal/mi24/jcs.go"
+          - "internal/mi24/verify.go"
+          - "internal/bundle/bundle.go"
+        pass_condition: "Offline verify_bundle.py verifies 100% of packaged SHA-256 hashes and rejects any 1-byte tamper."
+      - id: "AIC-CN-21.AR-02"
+        statement: "Cryptographic primitives are inventoried in CycloneDX 1.6 CBOM and support NIST FIPS 204 (ML-DSA-87) crypto-agility."
+        evidence:
+          - "cbom.json"
+          - "internal/pqc/envelope.go"
+          - "SECURITY.md"
+        pass_condition: "Startup --policy-pubkey verification fails closed on missing/invalid signatures; Go crypto/mldsa non-FIPS-140-3 disclaimer preserved."
+
+  - id: "AIC-CN-24"
+    aigf_mitigation: "mi-24"
+    title: "Human-in-the-Loop Action Approval Gate & Circuit-Breaker Triggers (ST-01..ST-05)"
+    scope: "Canonical A-DoA v1.2.0 decision-record emission and verifier conformance"
+    assessment_requirements:
+      - id: "AIC-CN-24.AR-01"
+        statement: "Decision records conform to A-DoA v1.2.0 JSON Schema, pin schema_sha256, enforce human_approver != agent_id, and block release while ST-01..ST-05 is tripped."
+        evidence:
+          - "internal/mi24/record.go"
+          - "internal/mi24/schemas/adoa-decision-record-v1.2.0.schema.json"
+          - "internal/mi24/mi24_conformance_test.go"
+        pass_condition: "81/81 ScopeBlind conformance vectors pass (31/31 v1.1.0 + 50/50 v1.2.0) plus deterministic seed and expected/chain.jsonl replay."
+
+explicit_limitations:
+  - "Does not mitigate host OS/kernel compromise or out-of-band binary/socket execution bypassing MCP."
+  - "Does not perform semantic prompt-injection classification inside policy-allowed arguments."
+  - "Does not claim FIPS 140-3 certification for Go 1.27 crypto/mldsa."
